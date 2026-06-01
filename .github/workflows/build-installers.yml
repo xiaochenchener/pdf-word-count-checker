@@ -34,6 +34,7 @@ jobs:
             --noconfirm \
             --windowed \
             --name "PDF字数检查器" \
+            --collect-all rapidocr \
             --add-data "models:models" \
             "数字数带标点.py"
 
@@ -79,6 +80,7 @@ jobs:
             --noconfirm `
             --windowed `
             --name "PDFWordCountChecker" `
+            --collect-all rapidocr `
             --add-data "models;models" `
             "数字数带标点.py"
 

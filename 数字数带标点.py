@@ -21,9 +21,11 @@ except ImportError:
 try:
     from rapidocr import RapidOCR
     RAPIDOCR_AVAILABLE = True
-except ImportError:
+    RAPIDOCR_IMPORT_ERROR = ""
+except Exception as e:
     RAPIDOCR_AVAILABLE = False
     RapidOCR = None
+    RAPIDOCR_IMPORT_ERROR = str(e)
 
 from io import BytesIO
 from PIL import Image
@@ -636,7 +638,10 @@ def main():
         else:
             print(f"⚠️ {err_msg}")
     else:
-        print("⚠️ 未安装 rapidocr，OCR 功能不可用。运行：pip install rapidocr")
+        if RAPIDOCR_IMPORT_ERROR:
+            print(f"⚠️ rapidocr 导入失败，OCR 功能不可用：{RAPIDOCR_IMPORT_ERROR}")
+        else:
+            print("⚠️ 未安装 rapidocr，OCR 功能不可用。运行：pip install rapidocr")
     # ========== 新增结束 ==========
 
     # 使用 TkinterDnD 初始化窗口（如果可用）
