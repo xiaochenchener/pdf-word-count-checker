@@ -1,0 +1,19 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+
+# Local documents and test inputs are not part of the app release.
+*.doc
+*.docx
+*.pdf
+
+# Build output.
+build/
+dist/
+*.spec
+
+# Virtual environments.
+.venv/
+venv/
+env/
+
