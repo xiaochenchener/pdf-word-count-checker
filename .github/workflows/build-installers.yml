@@ -78,7 +78,7 @@ jobs:
           pyinstaller `
             --noconfirm `
             --windowed `
-            --name "PDF字数检查器" `
+            --name "PDFWordCountChecker" `
             --add-data "models;models" `
             "数字数带标点.py"
 
@@ -86,7 +86,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force release | Out-Null
-          Compress-Archive -Path "dist\PDF字数检查器\*" -DestinationPath "release\PDF字数检查器-Windows-portable.zip" -Force
+          Compress-Archive -Path "dist\PDFWordCountChecker\*" -DestinationPath "release\PDFWordCountChecker-Windows-portable.zip" -Force
 
       - name: Install Inno Setup
         shell: pwsh
@@ -99,7 +99,7 @@ jobs:
           #define MyAppName "PDF字数检查器"
           #define MyAppVersion "1.0.0"
           #define MyAppPublisher "PDF Word Count Checker"
-          #define MyAppExeName "PDF字数检查器.exe"
+          #define MyAppExeName "PDFWordCountChecker.exe"
 
           [Setup]
           AppId={{8C8C9B58-508A-4B3C-9A8A-A8C1A5104F01}
@@ -110,20 +110,16 @@ jobs:
           DefaultGroupName={#MyAppName}
           DisableProgramGroupPage=yes
           OutputDir=release
-          OutputBaseFilename=PDF字数检查器-Windows-Setup
+          OutputBaseFilename=PDFWordCountChecker-Windows-Setup
           Compression=lzma
           SolidCompression=yes
           WizardStyle=modern
-          ArchitecturesInstallIn64BitMode=x64
-
-          [Languages]
-          Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
           [Tasks]
           Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："
 
           [Files]
-          Source: "dist\PDF字数检查器\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+          Source: "dist\PDFWordCountChecker\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
           [Icons]
           Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -153,8 +149,8 @@ jobs:
         with:
           name: PDF字数检查器-Windows
           path: |
-            release/PDF字数检查器-Windows-Setup.exe
-            release/PDF字数检查器-Windows-portable.zip
+            release/PDFWordCountChecker-Windows-Setup.exe
+            release/PDFWordCountChecker-Windows-portable.zip
 
   release:
     name: Publish GitHub Release
