@@ -55,7 +55,7 @@ jobs:
 
   build-windows:
     name: Build Windows Installer
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
       - name: Check out
@@ -135,7 +135,18 @@ jobs:
 
       - name: Build Windows installer
         shell: pwsh
-        run: iscc installer.iss
+        run: |
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+            "C:\ProgramData\chocolatey\bin\iscc.exe"
+          )
+          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            Write-Error "ISCC.exe was not found after installing Inno Setup."
+            exit 1
+          }
+          & $iscc installer.iss
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -162,4 +173,3 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: release/*
-
