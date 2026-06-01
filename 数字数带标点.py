@@ -69,13 +69,14 @@ def extract_ocr_text(doc, engine):
     智能 OCR：只对扫描页和嵌入图片进行识别，正常文字页跳过。
     doc: fitz 打开的文档对象
     engine: RapidOCR 实例
-    返回：(识别到的全部文本字符串, OCR处理的页数)
+    返回：(识别到的全部文本字符串, OCR处理的页数, OCR错误列表)
     """
     if engine is None:
-        return "", 0
+        return "", 0, []
 
     ocr_text = ""
     ocr_page_count = 0
+    ocr_errors = []
 
     for page_num in range(len(doc)):
         page = doc.load_page(page_num)
@@ -94,7 +95,7 @@ def extract_ocr_text(doc, engine):
                         ocr_text += page_ocr + "\n"
                         ocr_page_count += 1
             except Exception:
-                pass
+                ocr_errors.append(f"第 {page_num + 1} 页整页 OCR 失败")
 
         # 策略2：页面有嵌入图片，对图片单独 OCR
         elif has_embedded_images:
@@ -115,13 +116,14 @@ def extract_ocr_text(doc, engine):
                             img_ocr_texts.append(img_text)
                     pix = None
                 except Exception:
+                    ocr_errors.append(f"第 {page_num + 1} 页图片 OCR 失败")
                     continue
             
             if img_ocr_texts:
                 ocr_text += "\n".join(img_ocr_texts) + "\n"
                 ocr_page_count += 1
 
-    return ocr_text, ocr_page_count
+    return ocr_text, ocr_page_count, ocr_errors
 
 
 # ========== Word/WPS 风格字数统计 ==========
@@ -233,7 +235,7 @@ def detect_text_urls(text):
     return urls
 
 
-def analyze_pdf(pdf_path, initial_word_count, word_limit, engine=None):
+def analyze_pdf(pdf_path, initial_word_count, word_limit, engine=None, ocr_error=""):
     """
     综合分析单个 PDF 文件。
     参数：
@@ -241,6 +243,7 @@ def analyze_pdf(pdf_path, initial_word_count, word_limit, engine=None):
         initial_word_count: 原表初始字数（用户手动输入，程序从总字数中减去）
         word_limit: 正文字数上限
         engine: RapidOCR 引擎实例（可选）
+        ocr_error: OCR 不可用时的错误说明
     返回：包含分析结果的字典。
     """
     result = {
@@ -285,8 +288,9 @@ def analyze_pdf(pdf_path, initial_word_count, word_limit, engine=None):
         # ========== 智能 OCR：只处理扫描页和图片 ==========
         ocr_text = ""
         ocr_page_count = 0
+        ocr_errors = []
         if RAPIDOCR_AVAILABLE and engine is not None:
-            ocr_text, ocr_page_count = extract_ocr_text(doc, engine)
+            ocr_text, ocr_page_count, ocr_errors = extract_ocr_text(doc, engine)
             if ocr_text.strip():
                 full_text += "\n" + ocr_text
             result["ocr_used"] = True
@@ -300,7 +304,13 @@ def analyze_pdf(pdf_path, initial_word_count, word_limit, engine=None):
 
         # 检查是否是扫描版 PDF（无文本且OCR也未识别到）
         if not full_text.strip():
-            result["status"] = "警告：PDF 无文本，可能是扫描版"
+            if engine is None:
+                reason = f"：{ocr_error}" if ocr_error else ""
+                result["status"] = f"警告：PDF 无可提取文本，且 OCR 不可用{reason}"
+            elif ocr_errors:
+                result["status"] = "警告：PDF 无可提取文本，OCR 失败：" + "；".join(ocr_errors[:3])
+            else:
+                result["status"] = "警告：PDF 无可提取文本，OCR 未识别到文字"
             doc.close()
             return result
 
@@ -352,7 +362,10 @@ def analyze_pdf(pdf_path, initial_word_count, word_limit, engine=None):
         # 判断是否存在任何链接
         result["has_any_links"] = (len(real_links) > 0) or (len(text_urls) > 0)
 
-        result["status"] = "检测完成"
+        if ocr_errors:
+            result["status"] = "检测完成（部分 OCR 失败：" + "；".join(ocr_errors[:3]) + "）"
+        else:
+            result["status"] = "检测完成"
 
     except fitz.FileDataError:
         result["status"] = "错误：PDF 文件损坏或无法解析"
@@ -573,8 +586,13 @@ class PDFCheckerApp:
 
         # 逐个分析 PDF
         for pdf_path in self.pdf_files:
-            result = analyze_pdf(pdf_path, initial_word_count, word_limit,
-                                 getattr(self, 'ocr_engine', None))
+            result = analyze_pdf(
+                pdf_path,
+                initial_word_count,
+                word_limit,
+                getattr(self, 'ocr_engine', None),
+                getattr(self, 'ocr_error', "")
+            )
             self._insert_result(result)
 
         messagebox.showinfo("完成", "检测完成！")
@@ -620,6 +638,7 @@ def main():
 
     # ========== 新增：初始化 RapidOCR ==========
     engine = None
+    ocr_error = ""
     if RAPIDOCR_AVAILABLE:
         model_paths, err_msg = get_model_paths()
         if model_paths:
@@ -633,14 +652,18 @@ def main():
                 engine = RapidOCR(params=params)
                 print("✅ RapidOCR 引擎初始化成功")
             except Exception as e:
-                print(f"⚠️ RapidOCR 初始化失败：{e}")
+                ocr_error = f"RapidOCR 初始化失败：{e}"
+                print(f"⚠️ {ocr_error}")
                 engine = None
         else:
+            ocr_error = err_msg
             print(f"⚠️ {err_msg}")
     else:
         if RAPIDOCR_IMPORT_ERROR:
-            print(f"⚠️ rapidocr 导入失败，OCR 功能不可用：{RAPIDOCR_IMPORT_ERROR}")
+            ocr_error = f"rapidocr 导入失败：{RAPIDOCR_IMPORT_ERROR}"
+            print(f"⚠️ {ocr_error}")
         else:
+            ocr_error = "未安装 rapidocr"
             print("⚠️ 未安装 rapidocr，OCR 功能不可用。运行：pip install rapidocr")
     # ========== 新增结束 ==========
 
@@ -654,7 +677,15 @@ def main():
 
     # ========== 新增：将 engine 传给 app ==========
     app.ocr_engine = engine
+    app.ocr_error = ocr_error
     # ========== 新增结束 ==========
+
+    if engine is None:
+        messagebox.showwarning(
+            "OCR 不可用",
+            "OCR 引擎未成功初始化。普通文字 PDF 仍可统计；扫描版/图片型 PDF 会显示 0。\n\n"
+            f"原因：{ocr_error or '未知错误'}"
+        )
 
     root.mainloop()
 
